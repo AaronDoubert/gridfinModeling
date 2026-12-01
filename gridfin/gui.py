@@ -30,6 +30,7 @@ from matplotlib.figure import Figure
 from . import presets
 from .lattice import FinSpec, solve, fit_table
 from .plot import draw, KIND_COLOR
+from .units import DEFAULT_STEP_UNIT, STEP_UNITS
 
 CUSTOM = "Custom..."
 SIZE_LABELS = ("Cells across span", "Target pitch w")
@@ -250,6 +251,13 @@ class MainWindow(QMainWindow):
         for cb in (self.ex_fin, self.ex_fluid, self.ex_half, self.ex_dxf):
             cb.setChecked(True)
             f.addRow(cb)
+        self.step_unit = QComboBox()
+        self.step_unit.addItems(list(STEP_UNITS))
+        self.step_unit.setCurrentText(DEFAULT_STEP_UNIT)
+        self.step_unit.setToolTip(
+            "Unit written in the STEP header. The design is always in metres - "
+            "this only changes what the file tells your CAD package.")
+        f.addRow("STEP units", self.step_unit)
         out_row = QHBoxLayout()
         self.outdir = QLineEdit(str(Path.cwd() / "out"))
         b_browse = QPushButton("...")
@@ -518,7 +526,8 @@ class MainWindow(QMainWindow):
         if self.lay is None:
             return
         opts = dict(fin=self.ex_fin.isChecked(), fluid=self.ex_fluid.isChecked(),
-                    half=self.ex_half.isChecked(), dxf=self.ex_dxf.isChecked())
+                    half=self.ex_half.isChecked(), dxf=self.ex_dxf.isChecked(),
+                    step_unit=self.step_unit.currentText())
         self.export_btn.setEnabled(False)
         self._thread = QThread(self)
         self._worker = ExportWorker(self.spec(), self.outdir.text(), opts)
@@ -534,8 +543,10 @@ class MainWindow(QMainWindow):
     def _export_done(self, info):
         self.export_btn.setEnabled(True)
         valid = info.get("fin_valid") and info.get("fluid_valid", True)
+        u = info["units"]
         msg = (f"Wrote {len(info['files'])} files to {self.outdir.text()} in {info['build_s']} s\n\n"
-               + "\n".join(info["files"]) + f"\n\nsolids valid: {valid}")
+               + "\n".join(info["files"])
+               + f"\n\nSTEP in {u['step']}, DXF in {u['dxf']}\nsolids valid: {valid}")
         self.statusBar().showMessage(f"export done ({info['build_s']} s)")
         QMessageBox.information(self, "Export complete", msg)
 

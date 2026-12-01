@@ -15,7 +15,7 @@
     "corner": "chamfer",
     "chamfer": 0.3,
     "material": "Steel",
-    "density": 7850,
+    "density": 7850.0,
     "x_h": 0.0,
     "z_h": 0.0,
     "up": 3.0,
@@ -68,6 +68,11 @@
     "symmetry_error": 0.0
   },
   "warnings": [],
+  "units": {
+    "model": "m",
+    "step": "m",
+    "dxf": "m"
+  },
   "fin_valid": true,
   "fin_volume_m3": 1.314681787982671,
   "n_faces": 760,
@@ -78,5 +83,5 @@
     "baseline_fluid_half.step",
     "baseline_planform.dxf"
   ],
-  "build_s": 3.05
+  "build_s": 3.46
 }

@@ -12,6 +12,9 @@ Outputs per design:
   <name>_fluid_half.step  same, cut at the y = 0 mid-span plane (alpha runs only)
   <name>_planform.dxf     2D section in the y-z plane (metres), for Onshape comparison
   <name>.json             parameters + solved lattice + dimensionless groups
+
+Units: the model is built in metres.  The STEP header declares `step_unit`
+(metres by default, so every output agrees); see `write_step`.
 """
 from __future__ import annotations
 
@@ -20,8 +23,45 @@ import time
 from pathlib import Path
 
 import cadquery as cq
+from OCP.IFSelect import IFSelect_ReturnStatus
+from OCP.Interface import Interface_Static
+from OCP.STEPControl import (
+    STEPControl_AsIs, STEPControl_Controller, STEPControl_Writer,
+)
 
 from .lattice import FinSpec, Layout, solve
+from .units import DEFAULT_STEP_UNIT, MODEL_UNIT, occ_unit
+
+
+def write_step(shape, path, unit: str = DEFAULT_STEP_UNIT):
+    """Write `shape` to a STEP file whose header declares `unit`.
+
+    This has to be set, not left alone.  OpenCascade does not read the model
+    unit off the geometry: it takes it from the `xstep.cascade.unit` setting,
+    which starts at millimetres.  Our solids are built in metres, so the
+    default wrote the number 4.0 for a 4 m span under a header saying
+    millimetres, and every CAD package and mesher then imported a 4 mm speck.
+
+    Setting both halves makes the header and the numbers agree: OpenCascade is
+    told the model is in metres, and scales the coordinates on the way out
+    whenever the file unit differs.
+    """
+    occ = occ_unit(unit)                       # validate before any CAD work
+    STEPControl_Controller.Init_s()            # the statics below do not exist until this runs
+    for key, val in (("xstep.cascade.unit", occ_unit(MODEL_UNIT)),
+                     ("write.step.unit", occ),
+                     ("write.surfacecurve.mode", 1),
+                     ("write.precision.mode", 0)):
+        ok = (Interface_Static.SetCVal_s(key, val) if isinstance(val, str)
+              else Interface_Static.SetIVal_s(key, val))
+        if not ok:                             # a silent miss here is the original bug
+            raise RuntimeError(f"could not set OpenCascade setting {key!r} to {val!r}")
+    writer = STEPControl_Writer()
+    if writer.Transfer(shape.wrapped, STEPControl_AsIs) != IFSelect_ReturnStatus.IFSelect_RetDone:
+        raise RuntimeError(f"STEP transfer failed for {path}")
+    if writer.Write(str(path)) != IFSelect_ReturnStatus.IFSelect_RetDone:
+        raise RuntimeError(f"STEP write failed for {path}")
+    return path
 
 
 def _wire(ring, x0):
@@ -73,13 +113,15 @@ def summary(lay: Layout) -> dict:
 
 
 def export(spec: FinSpec, outdir=".", fin=True, fluid=True, half=True, dxf=True,
-           progress=lambda msg: None) -> dict:
+           step_unit: str = DEFAULT_STEP_UNIT, progress=lambda msg: None) -> dict:
     t0 = time.time()
+    occ_unit(step_unit)                   # fail on a bad unit before the slow build
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     progress("solving lattice")
     lay = solve(spec)
     info = summary(lay)
+    info["units"] = {"model": MODEL_UNIT, "step": step_unit.strip().lower(), "dxf": "m"}
     files = []
     progress("building fin solid")
     solid = fin_solid(lay)
@@ -89,7 +131,7 @@ def export(spec: FinSpec, outdir=".", fin=True, fluid=True, half=True, dxf=True,
     stem = spec.name or "gridfin"
     if fin:
         p = out / f"{stem}_fin.step"
-        solid.exportStep(str(p))
+        write_step(solid, p, step_unit)
         files.append(p.name)
     if fluid or half:
         progress("building fluid domain (boolean)")
@@ -97,11 +139,11 @@ def export(spec: FinSpec, outdir=".", fin=True, fluid=True, half=True, dxf=True,
         info["fluid_valid"] = full_d.isValid() and half_d.isValid()
         if fluid:
             p = out / f"{stem}_fluid.step"
-            full_d.exportStep(str(p))
+            write_step(full_d, p, step_unit)
             files.append(p.name)
         if half:
             p = out / f"{stem}_fluid_half.step"
-            half_d.exportStep(str(p))
+            write_step(half_d, p, step_unit)
             files.append(p.name)
     if dxf:
         p = out / f"{stem}_planform.dxf"

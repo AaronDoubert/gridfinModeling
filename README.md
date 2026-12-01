@@ -27,7 +27,7 @@ On Linux you may also need Qt's system libraries (`libegl1 libgl1 libxkbcommon0`
 4. Choose **Chamfer** or **Square** corners.
 5. The preview updates as you type. The readout shows the snapped height, c/w, t/c, 2t/w, open area, S_ref and mass, and confirms the lattice is clean. Partial cells are coloured: edge half-cells and corner quarter-cells. Any irregular cell would show red, and by construction none should appear.
 6. The **Nearby fits** table lists neighbouring cell counts and how far the height would move for each. The green row is the one closest to your target height. Double-click a row to use it.
-7. **Generate STEP** writes the files to the chosen folder. **Save design** stores the inputs as `designs/<name>.json`, and saved designs appear in the preset dropdown.
+7. **Generate STEP** writes the files to the chosen folder. **STEP units** picks what the STEP header declares — `m` by default, so every output is in metres; pick `mm` for a CAD package that prefers it. **Save design** stores the inputs as `designs/<name>.json`, and saved designs appear in the preset dropdown.
 
 The stock lists, materials and built-in presets are in `gridfin/presets.json`. Edit that file to add your own.
 
@@ -59,7 +59,13 @@ Chamfered fins use an even row count M, so the top and bottom match. For square 
 | `<name>_fluid.step` | box minus fin, full model (β runs) |
 | `<name>_fluid_half.step` | cut at the y = 0 mid-span plane (α runs only) |
 | `<name>_planform.dxf` | 2D y-z section in metres, on layers FRAME_OUTER / FRAME_INNER / CELLS |
-| `<name>.json` | inputs, solved lattice (J, M, w, h, phase, chamfer q) and dimensionless groups |
+| `<name>.json` | inputs, solved lattice (J, M, w, h, phase, chamfer q), dimensionless groups and the units used |
+
+Everything is in **metres** — the solver, the metrics, the DXF and, unless you
+ask for `mm`, the STEP. A STEP file carries its unit in its header and the
+importing package scales by it, so this is the one number that has to be
+declared rather than assumed: a 4 m fin written under a millimetre header
+imports as a 4 mm speck.
 
 The fin is one planar face - the frame wire plus every cell as an inner wire -
 extruded along the chord, so no 3D booleans are involved and the solid comes out
@@ -78,6 +84,7 @@ Frame: x = chord / flow direction, y = span = hinge axis, z = height, with the o
 python -m gridfin fits                                    # nearby cell counts vs height snap
 python -m gridfin preview --set corner=square -o p.png    # PNG preview + metrics
 python -m gridfin export designs/my_fin.json --out out/
+python -m gridfin export --step-unit mm --out out/           # STEP in mm instead of m
 python -m gridfin sweep --vary n_span=8,10,12 --vary t=0.010,0.020 --out out/
 ```
 
@@ -90,6 +97,7 @@ gridfin/lattice.py   solver (pure 2D, shapely) - FinSpec in, Layout out
 gridfin/cad.py       CadQuery solids + STEP / DXF / JSON export
 gridfin/gui.py       PySide6 window
 gridfin/plot.py      matplotlib preview (GUI + CLI)
+gridfin/units.py     model unit (metres) and the STEP header units
 gridfin/presets.*    stock thicknesses, materials, built-in designs
 tests/               pytest - lattice sweep, CAD export, GUI smoke
 docs/                walkthrough, interface notes, screenshot script
