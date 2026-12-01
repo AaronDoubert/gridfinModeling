@@ -132,19 +132,21 @@ out:
 
 ## 8. Generate
 
-Tick what you need, set the folder and press **Generate STEP**. The build runs on
-a background thread, so the window stays live and the status bar reports each
-stage. The baseline design takes about three seconds:
+Tick what you need, set the folder and press **Generate STEP**. **STEP units**
+sets what the STEP header declares; it is `m` by default, which matches the DXF,
+the JSON and the metres the solver works in. The build runs on a background
+thread, so the window stays live and the status bar reports each stage. The
+baseline design takes about three seconds:
 
 ![Export complete](images/export-done.png)
 
 | file | size | use |
 |---|---|---|
-| `baseline_fin.step` | 2.9 MB | the solid fin |
+| `baseline_fin.step` | 2.9 MB | the solid fin, in the unit the header declares |
 | `baseline_fluid.step` | 2.9 MB | box minus fin, full model (β runs) |
 | `baseline_fluid_half.step` | 1.5 MB | cut at `y = 0` (α runs only) |
 | `baseline_planform.dxf` | 64 KB | 2D y-z section in metres, for CAD comparison |
-| `baseline.json` | 2 KB | inputs, solved lattice and dimensionless groups |
+| `baseline.json` | 2 KB | inputs, solved lattice, dimensionless groups and the units used |
 
 A copy of that JSON is in [`example-export/baseline.json`](example-export/baseline.json)
 so you can see the output format without running anything. The STEP files

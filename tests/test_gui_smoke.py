@@ -66,3 +66,11 @@ def test_unsolvable_design_is_reported_not_left_stale(win):
     assert not win.export_btn.isEnabled()
     assert win.fit.rowCount() == 0, "stale fits rows survive an unsolvable design"
     assert "no clean lattice" in win.statusBar().currentMessage()
+
+
+def test_step_unit_defaults_to_metres(win):
+    """The STEP header has to agree with the metres the model is built in."""
+    from gridfin.units import DEFAULT_STEP_UNIT, STEP_UNITS
+    assert win.step_unit.currentText() == DEFAULT_STEP_UNIT == "m"
+    assert [win.step_unit.itemText(i)
+            for i in range(win.step_unit.count())] == list(STEP_UNITS)

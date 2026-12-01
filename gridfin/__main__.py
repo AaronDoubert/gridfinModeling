@@ -6,6 +6,10 @@ python -m gridfin sweep   [design.json] --vary n_span=8,10,12 --vary t=0.010,0.0
 python -m gridfin fits    [design.json]  # table of nearby cell counts / height snap
 
 Any FinSpec field can also be overridden on the command line:  --set t=0.012 --set corner=square
+
+Lengths are metres everywhere, including the STEP files.  --step-unit mm writes
+the STEP in millimetres instead (same fin, different header and coordinates),
+for a CAD package that wants it.
 """
 import argparse
 import itertools
@@ -14,6 +18,7 @@ import sys
 from dataclasses import fields, replace
 
 from .lattice import FinSpec, solve, fit_table
+from .units import DEFAULT_STEP_UNIT, STEP_UNITS
 from . import presets
 
 _TYPES = {f.name: f.type for f in fields(FinSpec)}
@@ -58,6 +63,8 @@ def main(argv=None):
             p.add_argument("--no-fluid", action="store_true")
             p.add_argument("--no-half", action="store_true")
             p.add_argument("--no-dxf", action="store_true")
+            p.add_argument("--step-unit", default=DEFAULT_STEP_UNIT, choices=list(STEP_UNITS),
+                           help="unit declared in the STEP header (default: %(default)s)")
         if name == "sweep":
             p.add_argument("--vary", action="append", required=True, metavar="KEY=V1,V2,...")
     a = ap.parse_args(argv)
@@ -84,10 +91,12 @@ def main(argv=None):
         return 0
 
     from .cad import export
-    opts = dict(fin=not a.no_fin, fluid=not a.no_fluid, half=not a.no_half, dxf=not a.no_dxf)
+    opts = dict(fin=not a.no_fin, fluid=not a.no_fluid, half=not a.no_half, dxf=not a.no_dxf,
+                step_unit=a.step_unit)
     if a.cmd == "export":
         info = export(spec, a.out, progress=lambda m: print("  ", m), **opts)
-        print(json.dumps({k: info[k] for k in ("solved", "files", "fin_valid", "build_s")}, indent=2))
+        print(json.dumps({k: info[k] for k in
+                          ("solved", "units", "files", "fin_valid", "build_s")}, indent=2))
         return 0
 
     # sweep: full factorial over --vary lists
